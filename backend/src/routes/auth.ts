@@ -4,8 +4,6 @@ import crypto from 'crypto';
 import rateLimit from 'express-rate-limit';
 import { query } from '../db/pool';
 import { signToken, authMiddleware } from '../middleware/auth';
-import { generateKeysecret } from '../utils/keysecret';
-import { encryptKeysecret } from '../utils/crypto';
 import { sendResetPasswordEmail } from '../utils/mailer';
 
 const router = Router();
@@ -51,15 +49,6 @@ router.post('/signup', authLimiter, async (req: Request, res: Response) => {
 
     // Criar conta
     await query('INSERT INTO contas (user_id) VALUES ($1)', [user.id]);
-
-    // Gerar keysecret
-    const keysecret = generateKeysecret();
-    const keysecretEncrypted = encryptKeysecret(keysecret);
-
-    await query(
-      'INSERT INTO api_keys (user_id, keysecret, keysecret_encrypted) VALUES ($1, $2, $3)',
-      [user.id, keysecret, keysecretEncrypted]
-    );
 
     const token = signToken({ userId: user.id, email: user.email });
 

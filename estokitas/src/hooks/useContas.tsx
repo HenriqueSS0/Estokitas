@@ -12,8 +12,9 @@ interface Conta {
 interface ApiKey {
   id: string;
   user_id: string;
-  keysecret: string;
-  keysecret_encrypted: string;
+  key_hint: string;
+  /** Chave completa: só vem na resposta que gera a chave. */
+  keysecret?: string;
   created_at: string;
   last_used_at: string | null;
   is_active: boolean;

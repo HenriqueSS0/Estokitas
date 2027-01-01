@@ -9,7 +9,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 
 export const ApiPage = () => {
   const { user } = useAuth();
-  const { conta, apiKey, loading, refetch, gerarApiKey, revogarApiKey } = useContas();
+  const { apiKey, loading, gerarApiKey } = useContas();
   const { toast } = useToast();
   const [isRevokingKey, setIsRevokingKey] = useState(false);
   const [showRevokeDialog, setShowRevokeDialog] = useState(false);
@@ -23,14 +23,19 @@ export const ApiPage = () => {
     }
   };
 
-  const revogarChave = async () => {
+  const temChave = Boolean(apiKey);
+  // A chave completa só existe logo depois de gerada; o servidor guarda apenas o hash
+  const chaveNova = apiKey?.keysecret;
+  const chaveExemplo = chaveNova ?? 'SUA_CHAVE';
+
+  const gerarChave = async () => {
     if (!user) return;
     setIsRevokingKey(true);
     try {
       await gerarApiKey(); // rotaciona: revoga a antiga e gera nova
-      toast({ title: 'Chave revogada!', description: 'Nova chave gerada. Atualize seus endpoints.' });
+      toast({ title: 'Chave gerada!', description: 'Copie agora: ela não será mostrada de novo.' });
     } catch {
-      toast({ title: 'Erro', description: 'Falha ao revogar a chave.', variant: 'destructive' });
+      toast({ title: 'Erro', description: 'Falha ao gerar a chave.', variant: 'destructive' });
     } finally {
       setIsRevokingKey(false);
       setShowRevokeDialog(false);
@@ -61,34 +66,42 @@ export const ApiPage = () => {
           </div>
           <div className="saas-api-status-badge">
             <CheckCircle2 className="h-3.5 w-3.5" />
-            <span>Ativa</span>
+            <span>{temChave ? 'Ativa' : 'Nenhuma'}</span>
           </div>
         </div>
         <div className="saas-panel-body">
           <div className="saas-api-key-row">
             <Input
-              value={apiKey?.keysecret || 'Carregando...'}
+              value={
+                loading ? 'Carregando...'
+                  : chaveNova ?? (apiKey ? `lk_••••••••••••${apiKey.key_hint}` : 'Nenhuma chave gerada')
+              }
               readOnly
               className="saas-api-key-input"
             />
             <button
-              onClick={() => copyToClipboard(apiKey?.keysecret || '')}
-              disabled={loading}
+              onClick={() => copyToClipboard(chaveNova ?? '')}
+              disabled={!chaveNova}
               className="saas-api-icon-btn"
-              title="Copiar chave"
+              title={chaveNova ? 'Copiar chave' : 'A chave completa só aparece ao ser gerada'}
             >
               <Copy className="h-4 w-4" />
             </button>
             <button
-              onClick={() => setShowRevokeDialog(true)}
+              onClick={() => (temChave ? setShowRevokeDialog(true) : gerarChave())}
               disabled={loading || isRevokingKey}
               className="saas-api-revoke-btn"
-              title="Revogar e gerar nova chave"
+              title={temChave ? 'Revogar e gerar nova chave' : 'Gerar chave'}
             >
               <RotateCcw className="h-4 w-4" />
-              {isRevokingKey ? 'Revogando...' : 'Revogar'}
+              {isRevokingKey ? 'Gerando...' : temChave ? 'Revogar' : 'Gerar chave'}
             </button>
           </div>
+          <p className="saas-panel-subtitle" style={{ marginTop: '0.75rem' }}>
+            {chaveNova
+              ? 'Copie e guarde agora. Por segurança, a chave completa não será mostrada de novo.'
+              : 'Por segurança, a chave completa só aparece quando é gerada. Se você a perdeu, gere outra.'}
+          </p>
         </div>
       </div>
 
@@ -119,8 +132,8 @@ export const ApiPage = () => {
             <div className="saas-api-field">
               <p className="saas-api-label">Header obrigatório</p>
               <div className="saas-api-code-row">
-                <code className="saas-api-code">x-keysecret: {apiKey?.keysecret}</code>
-                <button onClick={() => copyToClipboard(`x-keysecret: ${apiKey?.keysecret}`)} className="saas-api-copy-btn">
+                <code className="saas-api-code">x-keysecret: {chaveExemplo}</code>
+                <button onClick={() => copyToClipboard(`x-keysecret: ${chaveExemplo}`)} className="saas-api-copy-btn">
                   <Copy className="h-3.5 w-3.5" />
                 </button>
               </div>
@@ -217,15 +230,15 @@ export const ApiPage = () => {
             {[
               {
                 label: 'Listar produtos',
-                code: `curl -H "x-keysecret: ${apiKey?.keysecret}" \\\n  "${baseUrl}/produtos"`,
+                code: `curl -H "x-keysecret: ${chaveExemplo}" \\\n  "${baseUrl}/produtos"`,
               },
               {
                 label: 'Diminuir estoque (produto)',
-                code: `curl -X PATCH "${baseUrl}/estoque" \\\n  -H "Content-Type: application/json" \\\n  -H "x-keysecret: ${apiKey?.keysecret}" \\\n  -d '{"produtos": [{"id_produto": "SEU_ID", "quantidade": 1}]}'`,
+                code: `curl -X PATCH "${baseUrl}/estoque" \\\n  -H "Content-Type: application/json" \\\n  -H "x-keysecret: ${chaveExemplo}" \\\n  -d '{"produtos": [{"id_produto": "SEU_ID", "quantidade": 1}]}'`,
               },
               {
                 label: 'Diminuir estoque (variação)',
-                code: `curl -X PATCH "${baseUrl}/estoque" \\\n  -H "Content-Type: application/json" \\\n  -H "x-keysecret: ${apiKey?.keysecret}" \\\n  -d '{"produtos": [{"id_variavel": "ID_VARIAVEL", "quantidade": 2}]}'`,
+                code: `curl -X PATCH "${baseUrl}/estoque" \\\n  -H "Content-Type: application/json" \\\n  -H "x-keysecret: ${chaveExemplo}" \\\n  -d '{"produtos": [{"id_variavel": "ID_VARIAVEL", "quantidade": 2}]}'`,
               },
             ].map(({ label, code }) => (
               <div key={label} className="saas-api-field">
@@ -298,7 +311,7 @@ export const ApiPage = () => {
                 Cancelar
               </AlertDialogCancel>
               <AlertDialogAction
-                onClick={revogarChave}
+                onClick={gerarChave}
                 disabled={isRevokingKey}
                 className="flex-1 h-10 rounded-lg font-semibold"
                 style={{ background: 'hsl(0 72% 51%)', color: 'white', border: 'none' }}

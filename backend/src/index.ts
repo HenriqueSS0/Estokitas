@@ -4,7 +4,6 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
-import { Server as SocketIOServer } from 'socket.io';
 import { authMiddleware } from './middleware/auth';
 import { errorHandler } from './middleware/errorHandler';
 import authRoutes from './routes/auth';
@@ -13,8 +12,8 @@ import vendasRoutes from './routes/vendas';
 import contaRoutes from './routes/conta';
 import publicRoutes from './routes/public';
 import { pool } from './db/pool';
-import fs from 'fs';
-import path from 'path';
+import { runMigrations } from './db/runMigrations';
+import { setupRealtime } from './realtime';
 
 const app = express();
 const server = http.createServer(app);
@@ -24,39 +23,7 @@ if (!process.env.FRONTEND_URL) {
 }
 const FRONTEND_URL = process.env.FRONTEND_URL;
 
-// ── Socket.IO ──────────────────────────────────────────────
-const io = new SocketIOServer(server, {
-  cors: {
-    origin: FRONTEND_URL,
-    methods: ['GET', 'POST'],
-  },
-});
-
-// Mapa de userId → socketId para emissão direcionada
-const userSockets = new Map<string, string>();
-
-io.on('connection', (socket) => {
-  const userId = socket.handshake.query.userId as string;
-  if (userId) {
-    userSockets.set(userId, socket.id);
-    console.log(`[Socket.IO] User connected: ${userId}`);
-  }
-
-  socket.on('disconnect', () => {
-    if (userId) {
-      userSockets.delete(userId);
-      console.log(`[Socket.IO] User disconnected: ${userId}`);
-    }
-  });
-});
-
-// Exportar função para emitir eventos de update
-export function emitUpdate(userId: string, event: string, data: any) {
-  const socketId = userSockets.get(userId);
-  if (socketId) {
-    io.to(socketId).emit(event, data);
-  }
-}
+setupRealtime(server, FRONTEND_URL);
 
 // ── Middlewares ────────────────────────────────────────────
 app.use(helmet());
@@ -82,27 +49,6 @@ app.get('/health', (_req, res) => {
 
 // ── Error handler ──────────────────────────────────────────
 app.use(errorHandler);
-
-// ── Migrations automáticas na inicialização ────────────────
-async function runMigrations() {
-  const client = await pool.connect();
-  try {
-    const migrationsDir = path.join(__dirname, 'db', 'migrations');
-    const files = fs.readdirSync(migrationsDir).sort();
-    for (const file of files) {
-      if (!file.endsWith('.sql')) continue;
-      console.log(`[Migrate] Running: ${file}`);
-      const sql = fs.readFileSync(path.join(migrationsDir, file), 'utf-8');
-      await client.query(sql);
-    }
-    console.log('[Migrate] ✓ Done');
-  } catch (err) {
-    console.error('[Migrate] Error:', err);
-    throw err;
-  } finally {
-    client.release();
-  }
-}
 
 // ── Start ──────────────────────────────────────────────────
 if (!process.env.PORT) {

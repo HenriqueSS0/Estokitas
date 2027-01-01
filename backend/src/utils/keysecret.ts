@@ -18,3 +18,12 @@ export function generateKeysecret(): string {
 export function isValidKeysecret(key: string): boolean {
   return KEYSECRET_REGEX.test(key);
 }
+
+
+/**
+ * Hash guardado no banco no lugar da keysecret.
+ * SHA-256 basta porque a chave é aleatória (240 bits), diferente de uma senha.
+ */
+export function hashKeysecret(key: string): string {
+  return crypto.createHash('sha256').update(key).digest('hex');
+}

@@ -17,7 +17,6 @@ export interface Produto {
   variaveis?: any[];
   descricoes?: any[];
   imagens?: any[];
-  keysecret?: string;
   created_at: string;
   updated_at: string;
 }

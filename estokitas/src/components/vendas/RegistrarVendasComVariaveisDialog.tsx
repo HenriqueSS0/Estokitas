@@ -12,7 +12,6 @@ import { ShoppingCart, Search, Check, ChevronsUpDown, X } from 'lucide-react';
 import { useProdutos } from '@/hooks/useProdutos';
 import { useVendas } from '@/hooks/useVendas';
 import { useToast } from '@/hooks/use-toast';
-import { useContas } from '@/hooks/useContas';
 import { cn } from '@/lib/utils';
 
 interface ProdutoVendaVariavel {
@@ -42,7 +41,6 @@ export const RegistrarVendasComVariaveisDialog = ({ open: externalOpen, onOpenCh
   
   const { produtos } = useProdutos();
   const { registrarVendas } = useVendas();
-  const { apiKey } = useContas();
   const open = externalOpen !== undefined ? externalOpen : internalOpen;
   const setOpen = onOpenChange || setInternalOpen;
 
@@ -144,15 +142,6 @@ export const RegistrarVendasComVariaveisDialog = ({ open: externalOpen, onOpenCh
         });
         return;
       }
-    }
-
-    if (!apiKey?.keysecret) {
-      toast({
-        title: "API key não encontrada",
-        description: "Não foi possível identificar sua chave de API. Faça login novamente.",
-        variant: "destructive",
-      });
-      return;
     }
 
     setLoading(true);
