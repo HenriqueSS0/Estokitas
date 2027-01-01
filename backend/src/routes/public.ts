@@ -1,7 +1,8 @@
 import { Router, Request, Response } from 'express';
 import { query } from '../db/pool';
-import { isValidKeysecret } from '../utils/keysecret';
-import { emitUpdate } from '../index';
+import { hashKeysecret, isValidKeysecret } from '../utils/keysecret';
+import { emitUpdate } from '../realtime';
+import { MovimentacaoError, registrarMovimentacoes } from '../services/movimentacoes';
 
 const router = Router();
 
@@ -27,18 +28,19 @@ function checkRateLimit(key: string, maxReqs = 100, windowMs = 60000) {
 }
 
 async function resolveUserFromKeysecret(keysecret: string) {
+  const hash = hashKeysecret(keysecret);
   const result = await query(
     `SELECT user_id FROM api_keys
-     WHERE keysecret = $1 AND is_active = true
+     WHERE keysecret_hash = $1 AND is_active = true
      LIMIT 1`,
-    [keysecret]
+    [hash]
   );
   if (result.rows.length === 0) return null;
 
   // Atualizar last_used_at
   await query(
-    'UPDATE api_keys SET last_used_at = NOW() WHERE keysecret = $1',
-    [keysecret]
+    'UPDATE api_keys SET last_used_at = NOW() WHERE keysecret_hash = $1',
+    [hash]
   );
 
   return result.rows[0].user_id as string;
@@ -151,64 +153,23 @@ router.patch('/estoque', async (req: Request, res: Response) => {
     return res.status(400).json({ error: 'produtos deve ser um array de 1 a 100 itens' });
   }
 
-  const client = await (await import('../db/pool')).pool.connect();
   try {
-    await client.query('BEGIN');
-    const results = [];
-
-    for (const item of produtos) {
-      const { id_produto, id_variavel, quantidade } = item;
-      const descricao = item.descricao || req.body.descricao;
-      if (!quantidade || quantidade <= 0) continue;
-
-      // Registrar venda
-      const venda = await client.query(
-        `INSERT INTO vendas
-          (user_id, id_produto, id_variavel, nome_produto, quantidade,
-           preco_unitario, total, diminuir_estoque, tipo, descricao, keysecret)
-         SELECT $1, $2, $3, nome, $4::integer, preco, preco * ($4::integer), true, 'venda', $5, $6
-         FROM produtos WHERE id_produto = $2 AND user_id = $1
-         RETURNING *`,
-        [userId, id_produto, id_variavel ?? null, quantidade, descricao ?? null, keysecret]
-      );
-
-      // Diminuir estoque global
-      await client.query(
-        `UPDATE produtos SET estoque = GREATEST(0, estoque - $1::integer)
-         WHERE id_produto = $2 AND user_id = $3`,
-        [quantidade, id_produto, userId]
-      );
-
-      // Se tiver variável, descontar dela também
-      if (id_variavel) {
-        const prod = await client.query('SELECT variaveis FROM produtos WHERE id_produto = $1 AND user_id = $2 FOR UPDATE', [id_produto, userId]);
-        if (prod.rows.length > 0 && prod.rows[0].variaveis) {
-          const variaveis = prod.rows[0].variaveis;
-          const varIndex = variaveis.findIndex((vari: any) => vari.id === id_variavel);
-          if (varIndex !== -1 && typeof variaveis[varIndex].estoque === 'number') {
-            variaveis[varIndex].estoque = Math.max(0, variaveis[varIndex].estoque - quantidade);
-            await client.query('UPDATE produtos SET variaveis = $1 WHERE id_produto = $2 AND user_id = $3', [JSON.stringify(variaveis), id_produto, userId]);
-          }
-        }
-      }
-
-      if (venda.rows.length > 0) results.push(venda.rows[0]);
-    }
-
-    await client.query('COMMIT');
-
-    // Emitir socket para frontend (para movimentações em tempo real)
-    results.forEach((item: any) => {
-      emitUpdate(userId, 'venda:created', item);
-    });
-
-    return res.json({ success: true, vendas: results });
+    // Nome e preço vêm sempre do cadastro, nunca da requisição
+    const vendas = await registrarMovimentacoes(
+      userId,
+      produtos.map((item: any) => ({
+        id_produto: item.id_produto,
+        id_variavel: item.id_variavel,
+        quantidade: item.quantidade,
+        descricao: item.descricao || req.body.descricao,
+      }))
+    );
+    vendas.forEach((item) => emitUpdate(userId, 'venda:created', item));
+    return res.json({ success: true, vendas });
   } catch (err) {
-    await client.query('ROLLBACK');
+    if (err instanceof MovimentacaoError) return res.status(err.status).json(err.corpo);
     console.error('[Public] PATCH estoque error:', err);
     return res.status(500).json({ error: 'Erro interno do servidor' });
-  } finally {
-    client.release();
   }
 });
 

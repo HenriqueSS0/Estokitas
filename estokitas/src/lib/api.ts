@@ -53,11 +53,11 @@ export function getSocket(): Socket | null {
   return socket;
 }
 
-export function connectSocket(userId: string): Socket {
+export function connectSocket(): Socket {
   if (socket?.connected) return socket;
 
   socket = io(API_URL, {
-    query: { userId },
+    withCredentials: true, // o servidor identifica o usuário pelo cookie de login
     transports: ['websocket', 'polling'],
     reconnectionAttempts: 5,
     reconnectionDelay: 2000,

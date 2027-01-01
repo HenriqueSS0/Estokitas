@@ -37,3 +37,6 @@ pg_data/
 .agent/
 .turbo/
 .cache/
+
+# Banco temporário dos testes
+.pg-teste-*/

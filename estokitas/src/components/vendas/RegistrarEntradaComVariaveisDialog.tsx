@@ -11,7 +11,6 @@ import { PackagePlus, Search, Check, ChevronsUpDown, X } from 'lucide-react';
 import { useProdutos } from '@/hooks/useProdutos';
 import { useVendas } from '@/hooks/useVendas';
 import { useToast } from '@/hooks/use-toast';
-import { useContas } from '@/hooks/useContas';
 import { cn } from '@/lib/utils';
 
 interface ProdutoEntradaVariavel {
@@ -42,7 +41,6 @@ export const RegistrarEntradaComVariaveisDialog = ({ open: externalOpen, onOpenC
   const { produtos } = useProdutos();
   const { registrarVendas } = useVendas();
   const { aumentarEstoque: aumentarEstoqueProduto } = useProdutos();
-  const { apiKey, loading: loadingApiKey } = useContas();
   const open = externalOpen !== undefined ? externalOpen : internalOpen;
   const setOpen = onOpenChange || setInternalOpen;
 
@@ -340,7 +338,7 @@ export const RegistrarEntradaComVariaveisDialog = ({ open: externalOpen, onOpenC
             </Button>
             <Button 
               onClick={handleRegistrarEntradas} 
-              disabled={loading || produtosSelecionados.length === 0 || (aumentarEstoque && loadingApiKey)}
+              disabled={loading || produtosSelecionados.length === 0}
             >
               {loading ? 'Registrando...' : 'Registrar Entradas'}
             </Button>

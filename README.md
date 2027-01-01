@@ -54,7 +54,7 @@ A aplicação foi desenhada para ser executada via Docker, garantindo que o ambi
    ```bash
    cp .env.example .env
    ```
-   *Abra o arquivo `.env` e preencha as chaves obrigatórias como senhas do banco de dados e as chaves de criptografia (JWT e ENCRYPTION_KEY).*
+   *Abra o arquivo `.env` e preencha as chaves obrigatórias como senhas do banco de dados e a chave do login (JWT_SECRET).*
 
 3. **Suba a infraestrutura completa:**
    Com um único comando, o Docker fará o download das imagens do Postgres, construirá o Backend (Node) e o Frontend (React), e iniciará todos os serviços:
@@ -67,11 +67,23 @@ A aplicação foi desenhada para ser executada via Docker, garantindo que o ambi
    Abra no seu navegador:
    [http://localhost](http://localhost)
 
-> **Nota sobre o Banco de Dados:** O esquema inicial das tabelas é criado automaticamente pela engine de migração do backend no momento em que ele liga pela primeira vez, lendo o arquivo `001_init.sql`.
+> **Nota sobre o Banco de Dados:** O esquema inicial das tabelas é criado automaticamente pela engine de migração do backend no momento em que ele liga pela primeira vez, lendo os arquivos de `backend/src/db/migrations`. Cada arquivo roda uma única vez por banco.
+
+> **Atualizando de uma versão anterior:** faça um backup do banco antes. A migração `002_api_key_hash.sql` troca as chaves de API em texto puro pelo hash e apaga as originais. As chaves em uso continuam funcionando, mas não podem mais ser vistas na tela.
+
+## 🧪 Testes
+
+Os testes sobem a API e um PostgreSQL temporário, sem precisar do Docker:
+
+```bash
+cd backend
+npm ci
+npm test
+```
 
 ## 🛡️ Segurança
 
-O Estokitas emprega hashing seguro (bcrypt/Argon2) para senhas e algoritmos criptográficos (AES-256) para as chaves de API Públicas dos usuários. Todo e qualquer acesso de escrita ou leitura no banco de dados é interceptado por validações restritas de identidade (JWT Auth).
+As senhas são guardadas com Argon2id. Das chaves de API, o banco guarda só o hash SHA-256: a chave completa aparece uma única vez, quando é gerada. O Socket.IO identifica o usuário pelo cookie de login, e as vendas bloqueiam o produto no banco, para não vender mais do que existe. Todo e qualquer acesso de escrita ou leitura no banco de dados é interceptado por validações restritas de identidade (JWT Auth).
 
 ---
 *Desenvolvido para revolucionar a logística de pequenas e médias empresas.*

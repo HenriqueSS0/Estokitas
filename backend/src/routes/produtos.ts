@@ -1,6 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { query } from '../db/pool';
-import { emitUpdate } from '../index';
+import { emitUpdate } from '../realtime';
 
 const router = Router();
 

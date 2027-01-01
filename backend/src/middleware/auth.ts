@@ -36,12 +36,16 @@ export function authMiddleware(req: Request, res: Response, next: NextFunction):
   }
 
   try {
-    const decoded = jwt.verify(token, JWT_SECRET) as JwtPayload;
-    req.user = decoded;
+    req.user = verifyToken(token);
     next();
   } catch {
     res.status(401).json({ error: 'Token inválido ou expirado' });
   }
+}
+
+/** Devolve os dados do token ou lança erro se ele for inválido ou estiver vencido. */
+export function verifyToken(token: string): JwtPayload {
+  return jwt.verify(token, JWT_SECRET) as JwtPayload;
 }
 
 export function signToken(payload: JwtPayload): string {

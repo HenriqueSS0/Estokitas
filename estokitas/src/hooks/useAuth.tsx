@@ -40,7 +40,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     api.get<{ user: AuthUser }>('/api/auth/me')
       .then(({ user }) => {
         setUser(user);
-        connectSocket(user.id);
+        connectSocket();
       })
       .catch(() => {
         // Falha silenciosa, apenas não está logado
@@ -65,7 +65,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         { email, password }
       );
       setUser(user);
-      connectSocket(user.id);
+      connectSocket();
       return { error: null };
     } catch (err: any) {
       return { error: err };
@@ -79,7 +79,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         { email, password }
       );
       setUser(user);
-      connectSocket(user.id);
+      connectSocket();
       return { error: null };
     } catch (err: any) {
       return { error: err };
